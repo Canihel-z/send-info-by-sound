@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-    <link rel="stylesheet" href="assets/css/echo-link.css?v=5">
+    <link rel="stylesheet" href="assets/css/echo-link.css?v=6">
 </head>
 <body>
     <main class="app">
@@ -109,6 +109,7 @@
                     <li>Attendre une durée fixe après l'annonce désynchronise la lecture. Se caler sur la fin de l'annonce la garde juste.</li>
                     <li>Deviner la fin du message au silence fait perdre des morceaux. Envoyer la taille au début règle le problème.</li>
                     <li>Au-dessus de 19 kHz, beaucoup de téléphones n'entendent plus rien, et les plateformes vidéo coupent tout au-dessus de 16 kHz environ.</li>
+                    <li>L'horloge du son et celle du navigateur ne battent pas exactement au même rythme. Sur un long message, la lecture finit par décrocher d'un bit. La version 2 cale sa lecture sur l'horloge du son.</li>
                     <li><strong>La limite : 10 bits par seconde.</strong> Un message de 30 caractères met environ 26 secondes à passer.</li>
                 </ul>
             </section>
@@ -129,15 +130,15 @@
                     <figcaption id="compareMultiCaption"></figcaption>
                 </figure>
 
-                <p>Avec N canaux, l'envoi va N fois plus vite. Trois points restent à régler :</p>
+                <p>Avec N canaux, l'envoi va N fois plus vite. Trois points sont à surveiller :</p>
                 <ul class="findings">
                     <li><strong>Le volume.</strong> Le haut-parleur partage sa puissance entre les canaux : plus il y en a, plus chacun est faible, et plus la portée baisse.</li>
                     <li><strong>La place.</strong> Il faut 150 à 200 Hz entre deux fréquences. L'ultrason laisse de la place pour environ 4 canaux, l'audible pour 8 ou plus.</li>
-                    <li><strong>Le découpage.</strong> En morceaux à la suite, comme sur le schéma, ou en répartissant les octets un par un entre les canaux, pour qu'un canal brouillé n'emporte pas tout un morceau.</li>
+                    <li><strong>Le découpage.</strong> La version 2 coupe le message en morceaux à la suite, comme sur le schéma. Si un canal se révèle fragile, on pourra répartir les octets un par un entre les canaux, pour qu'un canal brouillé n'emporte pas tout un morceau.</li>
                 </ul>
 
                 <div class="next-version">
-                    <p>La version 2 applique ce principe. Elle est en préparation.</p>
+                    <p>La version 2 applique ce principe, avec 4 canaux en ultrason et 8 en audible.</p>
                     <a class="btn btn-signal" href="v2/">Ouvrir la version 2</a>
                 </div>
             </section>
@@ -155,8 +156,8 @@
             </p>
         </footer>
     </main>
-    <script src="assets/js/tape.js?v=5"></script>
-    <script src="assets/js/v1-monoplex.js?v=5"></script>
-    <script src="assets/js/journal.js?v=5"></script>
+    <script src="assets/js/tape.js?v=6"></script>
+    <script src="assets/js/v1-monoplex.js?v=6"></script>
+    <script src="assets/js/journal.js?v=6"></script>
 </body>
 </html>
