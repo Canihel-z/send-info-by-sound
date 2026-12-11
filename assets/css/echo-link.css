@@ -501,6 +501,7 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
 }
 
 .spec thead th { color: var(--brume); font-weight: 500; }
+.spec td { white-space: nowrap; }
 .spec tbody th { font-weight: 700; }
 
 /* Schéma : une piste contre plusieurs canaux */
@@ -529,7 +530,20 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
     padding-top: 12px;
     color: var(--brume);
     font-size: 14px;
+    line-height: 1.3;
 }
+
+.lane-freq {
+    display: block;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    opacity: .8;
+}
+
+.lanes .tape-empty { padding: 14px 0 4px; }
+
+.lanes.corrupt .bit.played.one { background: var(--alerte); }
+.lanes.corrupt .bit.played:not(.one) { box-shadow: inset 0 0 0 1px var(--alerte); }
 
 .lane-tape {
     min-height: 0;
@@ -586,6 +600,7 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
     .status { text-align: left; }
     .lane { grid-template-columns: 1fr; gap: 0; }
     .lane-name { padding-top: 6px; }
+    .lane-freq { display: inline; margin-left: 8px; }
     .next-version .btn { width: 100%; }
 }
 
