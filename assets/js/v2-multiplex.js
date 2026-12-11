@@ -183,10 +183,18 @@ async function transmit(text) {
     renderLanes(els.emitLanes, frame, text, head, p);
     setStatus(els.emitStatus, `Émission sur ${p.channels} canaux (${p.label.toLowerCase()})…`, 'busy');
 
+    // Minuteur en temps réel, sur l'horloge du son (celle qui joue les bits).
+    const total = tEnd - t0;
+    let shown = -1;
     let raf;
     const tick = () => {
         const played = Math.floor((ctx.currentTime - tData) / sym) + 1;
         markLanes(els.emitLanes, Math.max(0, played));
+        const elapsed = Math.min(total, Math.max(0, ctx.currentTime - t0));
+        if (Math.floor(elapsed) !== shown) {
+            shown = Math.floor(elapsed);
+            els.counter.textContent = `Émission : ${formatClock(elapsed)} sur ${formatClock(total)}, encore ${formatClock(total - elapsed)}`;
+        }
         if (played <= symbols) raf = requestAnimationFrame(tick);
     };
     tick();
@@ -203,7 +211,8 @@ async function transmit(text) {
     markLanes(els.emitLanes, symbols);
     isTransmitting = false;
     updateEmitButton();
-    setStatus(els.emitStatus, 'Message envoyé.', 'ok');
+    updateCounter();
+    setStatus(els.emitStatus, `Message envoyé en ${formatClock(tEnd - t0)}.`, 'ok');
 }
 
 // --- RÉCEPTION -----------------------------------------------------------
@@ -296,6 +305,8 @@ function processSpectrum() {
             // soit le volume des canaux.
             if (start < rx.startPeak - EDGE_DROP_DB) {
                 rx.state = 'data';
+                rx.dataStart = now;
+                rx.clockShown = -1;
                 rx.nextSample = now + SYMBOL_MS / 2;
                 rx.chanBits = p.chans.map(() => []);
                 resetAccumulators(p);
@@ -317,6 +328,7 @@ function processSpectrum() {
         }
 
         case 'data': {
+            updateRxClock(now);
             // On accumule les mesures autour du milieu du bit, puis on tranche.
             if (now < rx.nextSample - INTEG_MS) break;
             const p = rx.profile;
@@ -414,8 +426,26 @@ function commitReception(p) {
     rx.pending.forEach(([c, bit]) => rxLaneBit(c, bit));
     rx.pending = [];
     rx.committed = true;
+    // Le récepteur connaît maintenant la taille, donc la durée exacte :
+    // L octets par canal × 8 bits × 50 ms.
+    rx.dataTotal = rx.L * 8 * SYMBOL_MS;
+    rx.clockShown = -1;
+}
+
+// Minuteur de réception : depuis le top de départ, sur l'horloge du son.
+function updateRxClock(now) {
+    const elapsed = (now - rx.dataStart) / 1000;
+    const second = Math.floor(elapsed);
+    if (second === rx.clockShown) return;
+    rx.clockShown = second;
+    const p = rx.profile;
+    if (!rx.committed) {
+        setStatus(els.rxStatus, `Réception sur ${p.channels} canaux : ${formatClock(elapsed)}, lecture de la taille…`, 'busy');
+        return;
+    }
+    const total = rx.dataTotal / 1000;
     const { len } = rx.header;
-    setStatus(els.rxStatus, `Réception d'un message de ${len} ${len > 1 ? 'octets' : 'octet'} sur ${p.channels} canaux, environ ${formatDuration(transmissionSeconds(len, p))}…`, 'busy');
+    setStatus(els.rxStatus, `Réception de ${len.toLocaleString('fr-FR')} ${len > 1 ? 'octets' : 'octet'} sur ${p.channels} canaux : ${formatClock(Math.min(elapsed, total))} sur ${formatClock(total)}, encore ${formatClock(Math.max(0, total - elapsed))}`, 'busy');
 }
 
 // Affiche ce qui est déjà lisible : chaque canal livre son morceau en parallèle,
@@ -453,7 +483,7 @@ function finishReception(reason) {
             els.rxLanes.classList.add('corrupt');
         }
         setStatus(els.rxStatus, ok
-            ? `Message reçu sur ${p.channels} canaux. En attente du suivant.`
+            ? `Message reçu sur ${p.channels} canaux, en ${formatClock(rx.dataTotal / 1000)}. En attente du suivant.`
             : 'Message reçu avec des erreurs. Rapprochez les appareils et renvoyez-le.', ok ? 'ok' : 'warn');
     } else if (reason === 'lost' && rx.committed) {
         // On garde ce qui a été reçu, même incomplet.
