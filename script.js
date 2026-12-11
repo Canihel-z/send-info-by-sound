@@ -37,17 +37,17 @@ const $ = (id) => document.getElementById(id);
 const els = {
     message: $('message'),
     counter: $('counter'),
-    duration: $('duration'),
     btnEmit: $('btnEmit'),
     emitStatus: $('emitStatus'),
-    emitProgress: $('emitProgress'),
+    emitTape: $('emitTape'),
     btnListen: $('btnListen'),
     rxStatus: $('rxStatus'),
-    rxProgress: $('rxProgress'),
+    rxTape: $('rxTape'),
     received: $('receivedText'),
     integrity: $('integrity'),
     btnCopy: $('btnCopy'),
     spectrum: $('spectrum'),
+    tabs: document.querySelectorAll('[role="tab"]'),
     modeInputs: document.querySelectorAll('input[name="mode"]'),
 };
 
@@ -119,7 +119,7 @@ async function transmit(text) {
     let profile = selectedProfile();
     if (!isProfileSupported(profile, ctx.sampleRate)) {
         profile = PROFILES.audible;
-        setStatus(els.emitStatus, 'Ultrason non supporté ici : bascule en mode audible', 'warn');
+        setStatus(els.emitStatus, 'Cet appareil ne gère pas l\'ultrason : envoi en mode audible.', 'warn');
     }
 
     const frame = buildFrame(text);
@@ -149,13 +149,14 @@ async function transmit(text) {
 
     isTransmitting = true;
     updateEmitButton();
+    renderFrameTape(els.emitTape, frame, text);
     setStatus(els.emitStatus, `Émission en cours (${profile.label.toLowerCase()})…`, 'busy');
 
     let raf;
     const tick = () => {
-        const p = Math.min(1, Math.max(0, (ctx.currentTime - t0) / (tEnd - t0)));
-        setProgress(els.emitProgress, p);
-        if (p < 1) raf = requestAnimationFrame(tick);
+        const played = Math.floor((ctx.currentTime - t0 - preSec) / bitSec) + 1;
+        markPlayed(els.emitTape, Math.max(0, played));
+        if (played <= bits.length) raf = requestAnimationFrame(tick);
     };
     tick();
 
@@ -168,10 +169,10 @@ async function transmit(text) {
     cancelAnimationFrame(raf);
     osc.disconnect();
     gain.disconnect();
-    setProgress(els.emitProgress, 1);
+    markPlayed(els.emitTape, bits.length);
     isTransmitting = false;
     updateEmitButton();
-    setStatus(els.emitStatus, 'Message envoyé', 'ok');
+    setStatus(els.emitStatus, 'Message envoyé.', 'ok');
 }
 
 // --- RÉCEPTION -----------------------------------------------------------
@@ -262,7 +263,7 @@ function processSpectrum(now) {
                 els.received.textContent = '';
                 els.integrity.hidden = true;
                 els.btnCopy.hidden = true;
-                setProgress(els.rxProgress, 0);
+                rxTapeReset();
                 setStatus(els.rxStatus, 'Réception des données…', 'busy');
             } else if (now - rx.preambleSince > PREAMBLE_MS + 800 || start - noiseDb(p) < 3) {
                 resetDecoder();
@@ -283,6 +284,7 @@ function processSpectrum(now) {
                 break;
             }
             rx.bits.push(v1 > v0 ? 1 : 0);
+            rxTapeBit(v1 > v0 ? 1 : 0);
             if (rx.bits.length < 8) break;
 
             const byte = rx.bits.reduce((acc, b) => (acc << 1) | b, 0);
@@ -302,7 +304,6 @@ function processSpectrum(now) {
                 // Affichage progressif du texte en cours de réception.
                 els.received.textContent = decoder.decode(new Uint8Array(rx.bytes.slice(0, rx.expected)));
             }
-            setProgress(els.rxProgress, rx.bytes.length / (rx.expected + 1));
 
             if (rx.bytes.length === rx.expected + 1) finishReception('done');
             break;
@@ -315,22 +316,24 @@ function finishReception(reason) {
     if (reason === 'done') {
         const payload = rx.bytes.slice(0, rx.expected);
         const ok = crc8([rx.expected, ...payload]) === rx.bytes[rx.expected];
-        els.received.textContent = decoder.decode(new Uint8Array(payload));
-        els.integrity.hidden = false;
-        els.integrity.textContent = ok ? 'Intègre' : 'Possiblement corrompu';
-        els.integrity.className = 'badge ' + (ok ? 'badge-ok' : 'badge-warn');
+        const text = decoder.decode(new Uint8Array(payload));
+        els.received.textContent = text;
+        setIntegrity(ok ? 'Message intact' : 'Message altéré', ok);
         els.btnCopy.hidden = false;
-        setProgress(els.rxProgress, 1);
-        setStatus(els.rxStatus, ok
-            ? `Message reçu (${p.label.toLowerCase()}) — en attente du suivant`
-            : 'Message reçu avec erreurs — rapprochez les appareils', ok ? 'ok' : 'warn');
-    } else if (reason === 'lost') {
-        if (els.received.textContent) {
-            els.integrity.hidden = false;
-            els.integrity.textContent = 'Incomplet';
-            els.integrity.className = 'badge badge-warn';
+        if (ok) {
+            const frame = new Uint8Array([rx.expected, ...payload, rx.bytes[rx.expected]]);
+            renderFrameTape(els.rxTape, frame, text);
+            markPlayed(els.rxTape, frame.length * 8);
+        } else {
+            els.rxTape.classList.add('corrupt');
         }
-        setStatus(els.rxStatus, 'Signal interrompu — message incomplet', 'warn');
+        setStatus(els.rxStatus, ok
+            ? `Message reçu en ${p.label.toLowerCase()}. En attente du suivant.`
+            : 'Message reçu avec des erreurs. Rapprochez les appareils et renvoyez-le.', ok ? 'ok' : 'warn');
+    } else if (reason === 'lost') {
+        if (els.received.textContent) setIntegrity('Message incomplet', false);
+        els.rxTape.classList.add('corrupt');
+        setStatus(els.rxStatus, 'Le signal s\'est coupé avant la fin. Renvoyez le message.', 'warn');
     } else {
         setStatus(els.rxStatus, 'Trame invalide ignorée, en attente…', 'warn');
     }
@@ -340,7 +343,7 @@ function finishReception(reason) {
 
 async function startListening() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStatus(els.rxStatus, 'Micro indisponible (HTTPS requis ou navigateur non compatible)', 'error');
+        setStatus(els.rxStatus, 'Micro inaccessible. Ouvrez la page en HTTPS, dans un navigateur récent.', 'error');
         return;
     }
     try {
@@ -360,14 +363,14 @@ async function startListening() {
         resetDecoder();
         isListening = true;
         updateListenButton();
-        setStatus(els.rxStatus, 'En écoute — en attente d\'un signal…', 'busy');
+        setStatus(els.rxStatus, 'En écoute. Envoyez un message depuis l\'autre appareil.', 'busy');
 
         rx.timer = setInterval(() => processSpectrum(performance.now()), POLL_MS);
         drawSpectrum();
     } catch (err) {
         console.error(err);
         const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
-        setStatus(els.rxStatus, denied ? 'Accès au micro refusé' : 'Erreur micro : ' + (err.message || err), 'error');
+        setStatus(els.rxStatus, denied ? 'Accès au micro refusé. Autorisez-le dans les réglages du navigateur, puis relancez l\'écoute.' : 'Erreur micro : ' + (err.message || err), 'error');
         stopListening(false);
     }
 }
@@ -381,7 +384,7 @@ function stopListening(updateStatus = true) {
     isListening = false;
     updateListenButton();
     clearSpectrum();
-    if (updateStatus) setStatus(els.rxStatus, 'Écoute arrêtée', 'idle');
+    if (updateStatus) setStatus(els.rxStatus, 'Écoute arrêtée.', 'idle');
 }
 
 // --- VISUALISATION DU SPECTRE --------------------------------------------
@@ -401,40 +404,136 @@ function clearSpectrum() {
 
 function drawSpectrum() {
     if (!isListening || !rx.analyser) return;
-    const c = els.spectrum;
-    const g = c.getContext('2d');
+    rx.raf = requestAnimationFrame(drawSpectrum);
     const { w, h, dpr } = sizeCanvas();
-    const styles = getComputedStyle(document.documentElement);
-    const barColor = styles.getPropertyValue('--spectrum').trim() || '#007aff';
-    const markColor = styles.getPropertyValue('--accent').trim() || '#ff9f0a';
+    if (!w || !h) return; // onglet masqué
+    const g = els.spectrum.getContext('2d');
+    const css = getComputedStyle(document.documentElement);
+    const line = css.getPropertyValue('--papier').trim();
+    const mark = css.getPropertyValue('--signal').trim();
 
     const binHz = audioCtx.sampleRate / rx.analyser.fftSize;
     const fMin = 1500;
     const fMax = Math.min(20000, audioCtx.sampleRate / 2);
     const iMin = Math.floor(fMin / binHz);
     const iMax = Math.min(rx.spectrum.length - 1, Math.ceil(fMax / binHz));
-    const n = iMax - iMin + 1;
-    const barW = w / n;
+    const xOf = (i) => ((i - iMin) / (iMax - iMin)) * w;
 
     g.clearRect(0, 0, w, h);
-    g.fillStyle = barColor;
-    for (let i = 0; i < n; i++) {
-        const db = rx.spectrum[iMin + i];
-        const v = Number.isFinite(db) ? Math.min(1, Math.max(0, (db + 110) / 80)) : 0;
-        const bh = Math.max(dpr, v * h);
-        g.fillRect(i * barW, h - bh, Math.max(dpr, barW - dpr * 0.5), bh);
-    }
 
-    // Repères des fréquences du mode sélectionné
+    // Repères : préambule, bit 0, bit 1 du mode en cours
     const p = rx.profile || selectedProfile();
-    g.fillStyle = markColor;
+    g.fillStyle = mark;
     for (const f of [p.start, p.f0, p.f1]) {
-        if (f > fMax) continue;
-        const x = ((f / binHz) - iMin) * barW;
-        g.fillRect(x, 0, dpr, h);
+        if (f <= fMax) g.fillRect(xOf(f / binHz) - dpr, 0, 2 * dpr, h);
     }
 
-    rx.raf = requestAnimationFrame(drawSpectrum);
+    g.beginPath();
+    for (let i = iMin; i <= iMax; i++) {
+        const db = rx.spectrum[i];
+        const v = Number.isFinite(db) ? Math.min(1, Math.max(0, (db + 110) / 80)) : 0;
+        const y = h - dpr - v * (h - 2 * dpr);
+        if (i === iMin) g.moveTo(xOf(i), y); else g.lineTo(xOf(i), y);
+    }
+    g.strokeStyle = line;
+    g.lineWidth = 1.5 * dpr;
+    g.lineJoin = 'round';
+    g.stroke();
+}
+
+// --- LA BANDE DE BITS -------------------------------------------------------
+function makeGlyph(bytes, label, isFrame) {
+    const glyph = document.createElement('div');
+    glyph.className = 'glyph' + (isFrame ? ' frame' : '');
+    const row = document.createElement('div');
+    row.className = 'bits';
+    const bitEls = [];
+    bytes.forEach((byte, bi) => {
+        if (bi) {
+            const gap = document.createElement('span');
+            gap.className = 'byte-gap';
+            row.append(gap);
+        }
+        for (let i = 7; i >= 0; i--) {
+            const bit = document.createElement('span');
+            bit.className = (byte >> i) & 1 ? 'bit one' : 'bit';
+            row.append(bit);
+            bitEls.push(bit);
+        }
+    });
+    const caption = document.createElement('span');
+    caption.className = 'glyph-label';
+    caption.textContent = label;
+    glyph.append(row, caption);
+    return { glyph, bitEls };
+}
+
+function visibleChar(ch) {
+    if (ch === ' ') return '␣';
+    if (ch === '\n') return '↵';
+    return ch;
+}
+
+// Dessine la trame complète : taille, un groupe par caractère, contrôle.
+function renderFrameTape(tapeEl, frame, text) {
+    tapeEl.textContent = '';
+    tapeEl.classList.remove('corrupt');
+    const all = [];
+    const add = (bytes, label, isFrame) => {
+        const { glyph, bitEls } = makeGlyph(bytes, label, isFrame);
+        tapeEl.append(glyph);
+        all.push(...bitEls);
+    };
+    add([frame[0]], 'taille', true);
+    let offset = 1;
+    for (const ch of text) {
+        const n = encoder.encode(ch).length;
+        add(Array.from(frame.subarray(offset, offset + n)), visibleChar(ch), false);
+        offset += n;
+    }
+    add([frame[frame.length - 1]], 'contrôle', true);
+    tapeEl._bits = all;
+    tapeEl._played = 0;
+}
+
+function markPlayed(tapeEl, count) {
+    const bits = tapeEl._bits || [];
+    const end = Math.min(count, bits.length);
+    for (let i = tapeEl._played || 0; i < end; i++) bits[i].classList.add('played');
+    tapeEl._played = Math.max(tapeEl._played || 0, end);
+}
+
+function renderEmitTape() {
+    const text = els.message.value;
+    if (isTransmitting) return;
+    if (!text) {
+        els.emitTape.innerHTML = '<p class="tape-empty">Les bits de votre message s\'afficheront ici.</p>';
+        els.emitTape._bits = [];
+        return;
+    }
+    renderFrameTape(els.emitTape, buildFrame(text), text);
+}
+
+function rxTapeReset() {
+    els.rxTape.textContent = '';
+    els.rxTape.classList.remove('corrupt');
+    els.rxTape._bits = [];
+    rx.tapeRow = null;
+    rx.tapeCount = 0;
+}
+
+// Ajoute un bit reçu en direct, un groupe par octet.
+function rxTapeBit(bit) {
+    if (rx.tapeCount % 8 === 0) {
+        const first = rx.tapeCount === 0;
+        const { glyph } = makeGlyph([], first ? 'taille' : '', first);
+        rx.tapeRow = glyph.querySelector('.bits');
+        els.rxTape.append(glyph);
+    }
+    const el = document.createElement('span');
+    el.className = bit ? 'bit one played' : 'bit played';
+    rx.tapeRow.append(el);
+    rx.tapeCount++;
 }
 
 // --- UI ------------------------------------------------------------------
@@ -443,31 +542,54 @@ function setStatus(el, text, kind = 'idle') {
     el.dataset.kind = kind;
 }
 
-function setProgress(el, ratio) {
-    el.style.setProperty('--p', String(Math.round(ratio * 1000) / 10) + '%');
-    el.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+function setIntegrity(text, ok) {
+    els.integrity.hidden = false;
+    els.integrity.textContent = text;
+    els.integrity.className = 'meta ' + (ok ? 'ok' : 'bad');
 }
 
 function updateCounter() {
     const bytes = encoder.encode(els.message.value).length;
     const over = bytes > MAX_BYTES;
-    els.counter.textContent = `${bytes} / ${MAX_BYTES} octets`;
+    let text = `${bytes} ${bytes > 1 ? 'octets' : 'octet'} sur ${MAX_BYTES}`;
+    if (over) text += ', message trop long';
+    else if (bytes) text += `, environ ${Math.ceil(transmissionSeconds(bytes))} s d'émission`;
+    els.counter.textContent = text;
     els.counter.classList.toggle('over', over);
-    els.duration.textContent = bytes ? `≈ ${Math.ceil(transmissionSeconds(bytes))} s` : '';
     updateEmitButton();
+    renderEmitTape();
 }
 
 function updateEmitButton() {
     const bytes = encoder.encode(els.message.value).length;
     els.btnEmit.disabled = isTransmitting || bytes === 0 || bytes > MAX_BYTES;
-    els.btnEmit.querySelector('.btn-label').textContent = isTransmitting ? 'Émission…' : 'Envoyer';
+    els.btnEmit.textContent = isTransmitting ? 'Émission…' : 'Envoyer le message';
 }
 
 function updateListenButton() {
     els.btnListen.setAttribute('aria-pressed', String(isListening));
-    els.btnListen.querySelector('.btn-label').textContent = isListening ? 'Arrêter l\'écoute' : 'Écouter';
+    els.btnListen.textContent = isListening ? 'Arrêter l\'écoute' : 'Écouter';
     document.body.classList.toggle('listening', isListening);
 }
+
+function selectTab(tab, focus = false) {
+    els.tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+}
+
+els.tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const next = els.tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + els.tabs.length) % els.tabs.length];
+        selectTab(next, true);
+    });
+});
 
 async function onEmit() {
     const text = els.message.value;
@@ -500,15 +622,15 @@ els.btnListen.addEventListener('click', () => {
 els.btnCopy.addEventListener('click', async () => {
     try {
         await navigator.clipboard.writeText(els.received.textContent);
-        els.btnCopy.textContent = 'Copié ✓';
+        els.btnCopy.textContent = 'Texte copié';
     } catch {
-        els.btnCopy.textContent = 'Échec';
+        els.btnCopy.textContent = 'Copie impossible';
     }
-    setTimeout(() => { els.btnCopy.textContent = 'Copier'; }, 1500);
+    setTimeout(() => { els.btnCopy.textContent = 'Copier le texte'; }, 1500);
 });
 
 els.modeInputs.forEach((input) => input.addEventListener('change', () => {
-    setStatus(els.emitStatus, `Mode ${selectedProfile().label.toLowerCase()} sélectionné`, 'idle');
+    setStatus(els.emitStatus, `Le prochain envoi utilisera le mode ${selectedProfile().label.toLowerCase()}.`, 'idle');
 }));
 
 document.addEventListener('visibilitychange', () => {
