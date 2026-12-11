@@ -640,6 +640,31 @@ a.btn-signal:hover { color: var(--on-accent); background: var(--accent-hover); }
 
 .history .meta { font-size: 13px; }
 
+/* ---------- Version 2 : réparation et test des canaux ---------- */
+.glyph.parity .bits { opacity: .5; }
+
+.test-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.test-row p { margin: 0; flex: 1 1 18rem; }
+
+.diag-summary { margin: 0 0 10px; font-weight: 600; }
+.diag-help { margin: 10px 0 0; color: var(--muted); font-size: 14px; max-width: 62ch; }
+.spec.diag { max-width: none; }
+.diag-fragile td:last-child { color: var(--alerte); }
+.diag-mauvais td:last-child,
+.diag-mauvais td:nth-child(3) { color: var(--alerte); font-weight: 700; }
+.diag-bon td:last-child { color: var(--ok); }
+
 /* ---------- Pied de page ---------- */
 .colophon {
     margin-top: clamp(40px, 8vw, 72px);

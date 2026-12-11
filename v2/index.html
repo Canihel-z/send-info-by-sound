@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-    <link rel="stylesheet" href="../assets/css/echo-link.css?v=8">
+    <link rel="stylesheet" href="../assets/css/echo-link.css?v=9">
 </head>
 <body>
     <main class="app">
@@ -51,6 +51,10 @@
                 <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
             </div>
             <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+            <div class="test-row">
+                <p>Des caractères arrivent abîmés ? Envoyez un motif connu pour mesurer chaque canal.</p>
+                <button id="btnTest" type="button" class="btn btn-quiet">Tester les canaux</button>
+            </div>
 
 
             <figure class="tape-figure">
@@ -74,9 +78,17 @@
                 <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
             </div>
 
+            <section id="diagBlock" class="history-block" aria-labelledby="diag-title" hidden>
+                <h3 id="diag-title">Test des canaux</h3>
+                <p id="diagSummary" class="diag-summary"></p>
+                <table id="diagTable" class="spec diag"></table>
+                <p class="diag-help">Bits faux : part des bits mal entendus avant réparation. Écart 0/1 : de combien la fréquence jouée dépasse l'autre ; sous 6 dB, le canal hésite. Un canal est bon sous 1 % de bits faux, fragile entre 1 et 5 %, mauvais au-delà.</p>
+            </section>
+
             <figure class="tape-figure">
                 <div id="rxLanes" class="lanes" aria-hidden="true"></div>
             </figure>
+
 
             <section id="historyBlock" class="history-block" aria-labelledby="history-title" hidden>
                 <h3 id="history-title">Messages précédents</h3>
@@ -91,15 +103,20 @@
             <section aria-labelledby="v2-principe">
                 <h3 id="v2-principe">Plusieurs canaux en parallèle</h3>
                 <p>
-                    Le message est précédé de sa taille et suivi de deux octets de contrôle, comme en version 1.
-                    Cette trame est ensuite coupée en morceaux à la suite, un par canal. Chaque canal a sa propre
-                    paire de fréquences et joue son morceau bit après bit, en même temps que les autres.
+                    Le message commence par un en-tête : son type (message ou test) et sa taille, suivis de 6 octets
+                    de réparation. Le message lui-même, terminé par deux octets de contrôle, est découpé en blocs de
+                    200 octets au plus ; chaque bloc reçoit environ 20 % d'octets de réparation.
+                </p>
+                <p>
+                    Ces octets partent à tour de rôle sur les canaux : le premier sur le canal 1, le deuxième sur le
+                    canal 2, et ainsi de suite. Chaque canal a sa propre paire de fréquences et joue ses octets bit
+                    après bit, en même temps que les autres. Le texte arrive donc dans l'ordre, et un canal faible
+                    n'abîme qu'un octet sur 4 ou 8, réparti dans tout le message.
                 </p>
                 <p>
                     Un son d'annonce réveille le récepteur ; sa fin donne le top de départ commun. À chaque top,
-                    le récepteur lit un bit sur chaque canal. Le début du canal 1 lui donne la taille du
-                    message, donc la longueur des morceaux. Il rassemble ensuite les morceaux dans l'ordre et
-                    vérifie le contrôle.
+                    le récepteur lit un bit sur chaque canal. Il répare d'abord l'en-tête, ce qui lui donne la taille
+                    et la durée du message, puis répare chaque bloc dès qu'il est complet et vérifie le contrôle final.
                 </p>
                 <table class="spec">
                     <caption class="sr-only">Réglages de la version 2</caption>
@@ -113,10 +130,26 @@
                 </table>
             </section>
 
+            <section aria-labelledby="v2-repar">
+                <h3 id="v2-repar">Comment la réparation fonctionne</h3>
+                <p>
+                    Les octets de réparation sont calculés avec un code de Reed-Solomon, celui des QR codes et des CD.
+                    Avec 2n octets de réparation, le récepteur peut corriger n octets faux sans savoir où ils sont, ou
+                    jusqu'à 2n octets qu'il sait douteux. Il repère lui-même les octets douteux : ceux dont un bit
+                    avait un 0 et un 1 presque aussi forts l'un que l'autre.
+                </p>
+                <p>
+                    Après chaque message, le récepteur indique combien d'octets il a réparés et sur quels canaux.
+                    Le bouton « Tester les canaux » envoie un motif que le récepteur connaît déjà : il compare bit à bit
+                    et affiche, pour chaque canal, la part de bits faux et la netteté du signal.
+                </p>
+            </section>
+
             <section aria-labelledby="v2-diff">
                 <h3 id="v2-diff">Ce qui change par rapport à la version 1</h3>
                 <ul class="findings">
-                    <li><strong>Plus rapide.</strong> 4 ou 8 canaux en même temps, et des bits de 50 ms au lieu de 100. Un message de 30 caractères passe en 2 s environ en audible et 4 s en ultrason, contre 26 s.</li>
+                    <li><strong>Plus rapide.</strong> 4 ou 8 canaux en même temps, et des bits de 50 ms au lieu de 100. Avec l'en-tête et la réparation, un message de 30 caractères passe en 3 s environ en audible et 5 s en ultrason, contre 26 s.</li>
+                    <li><strong>Réparable.</strong> La version 1 peut seulement dire qu'un message est abîmé ; la version 2 répare la plupart des erreurs.</li>
                     <li><strong>Plus sensible au bruit.</strong> Le volume est partagé entre les canaux, donc chacun est plus faible : rapprochez davantage les appareils. Pour compenser, l'annonce est jouée à plein volume et chaque bit est lu en faisant la moyenne de plusieurs mesures.</li>
                     <li><strong>Mieux synchronisé.</strong> Le récepteur cale sa lecture sur l'horloge du son et non sur celle du navigateur, qui peuvent dériver l'une par rapport à l'autre.</li>
                     <li><strong>Incompatible avec la version 1.</strong> L'émetteur et le récepteur doivent utiliser la même version.</li>
@@ -136,9 +169,10 @@
             </p>
         </footer>
     </main>
-    <script src="../assets/js/frame.js?v=8"></script>
-    <script src="../assets/js/tape.js?v=8"></script>
-    <script src="../assets/js/inbox.js?v=8"></script>
-    <script src="../assets/js/v2-multiplex.js?v=8"></script>
+    <script src="../assets/js/frame.js?v=9"></script>
+    <script src="../assets/js/tape.js?v=9"></script>
+    <script src="../assets/js/inbox.js?v=9"></script>
+    <script src="../assets/js/fec.js?v=9"></script>
+    <script src="../assets/js/v2-multiplex.js?v=9"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-    <link rel="stylesheet" href="assets/css/echo-link.css?v=8">
+    <link rel="stylesheet" href="assets/css/echo-link.css?v=9">
 </head>
 <body>
     <main class="app">
@@ -143,7 +143,7 @@
                 <ul class="findings">
                     <li><strong>Le volume.</strong> Le haut-parleur partage sa puissance entre les canaux : plus il y en a, plus chacun est faible, et plus la portée baisse.</li>
                     <li><strong>La place.</strong> Il faut 150 à 200 Hz entre deux fréquences. L'ultrason laisse de la place pour environ 4 canaux, l'audible pour 8 ou plus.</li>
-                    <li><strong>Le découpage.</strong> La version 2 coupe le message en morceaux à la suite, comme sur le schéma. Si un canal se révèle fragile, on pourra répartir les octets un par un entre les canaux, pour qu'un canal brouillé n'emporte pas tout un morceau.</li>
+                    <li><strong>Le découpage.</strong> Le schéma coupe le message en morceaux à la suite. En pratique, un canal faible détruisait alors tout son morceau : la version 2 répartit maintenant les octets à tour de rôle entre les canaux et ajoute des octets de réparation.</li>
                 </ul>
 
                 <div class="next-version">
@@ -165,10 +165,10 @@
             </p>
         </footer>
     </main>
-    <script src="assets/js/frame.js?v=8"></script>
-    <script src="assets/js/tape.js?v=8"></script>
-    <script src="assets/js/inbox.js?v=8"></script>
-    <script src="assets/js/v1-monoplex.js?v=8"></script>
-    <script src="assets/js/journal.js?v=8"></script>
+    <script src="assets/js/frame.js?v=9"></script>
+    <script src="assets/js/tape.js?v=9"></script>
+    <script src="assets/js/inbox.js?v=9"></script>
+    <script src="assets/js/v1-monoplex.js?v=9"></script>
+    <script src="assets/js/journal.js?v=9"></script>
 </body>
 </html>
