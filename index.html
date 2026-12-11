@@ -3,30 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="Echo-Link : envoyez un message texte d'un appareil à l'autre, uniquement par le son.">
-    <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
-    <meta name="theme-color" content="#eef2fb" media="(prefers-color-scheme: light)">
-    <title>Echo-Link | Transfert sonore</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📡%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="style.css?v=3">
+    <meta name="description" content="Echo-Link : envoyez un texte d'un appareil à l'autre, rien qu'avec le son.">
+    <meta name="theme-color" content="#1B2FD1">
+    <title>Echo-Link</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B2FD1'/%3E%3Cpath d='M7 16h3M12 10v12M17 6v20M22 11v10M26 15v2' stroke='%23FFD447' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <main class="app">
-        <header class="app-header">
-            <div class="brand">
-                <span class="logo" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                        <path d="M2 12h2M6 8v8M10 4v16M14 7v10M18 10v4M22 12h0"/>
-                    </svg>
-                </span>
-                <div>
-                    <h1>Echo-Link</h1>
-                    <p class="subtitle">Protocole de transmission acoustique</p>
-                </div>
-            </div>
+        <header class="masthead">
+            <h1 class="wordmark">Echo-Link</h1>
+            <p class="intro">Envoyez un texte d'un appareil à l'autre, rien qu'avec le son.</p>
 
-            <fieldset class="mode-switch">
-                <legend>Mode d'émission</legend>
+            <fieldset class="band-switch">
+                <legend class="sr-only">Fréquences utilisées</legend>
                 <label>
                     <input type="radio" name="mode" value="ultrasound" checked>
                     <span>Ultrason</span>
@@ -38,66 +31,59 @@
             </fieldset>
         </header>
 
-        <div class="panels">
-            <section class="panel" aria-labelledby="emit-title">
-                <div class="panel-head">
-                    <h2 id="emit-title">Émettre</h2>
-                    <span class="hint-key">Ctrl + Entrée</span>
-                </div>
-
-                <label class="field-label" for="message">Message à envoyer</label>
-                <textarea id="message" rows="4" placeholder="Écrivez votre texte ici…" autocomplete="off"></textarea>
-
-                <div class="meta-row">
-                    <span id="counter">0 / 120 octets</span>
-                    <span id="duration"></span>
-                </div>
-
-                <div id="emitProgress" class="progress" role="progressbar" aria-label="Progression de l'émission" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-
-                <button id="btnEmit" type="button" class="btn btn-primary" disabled>
-                    <span aria-hidden="true">📡</span>
-                    <span class="btn-label">Envoyer</span>
-                </button>
-
-                <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle">Système prêt</p>
-            </section>
-
-            <section class="panel" aria-labelledby="rx-title">
-                <div class="panel-head">
-                    <h2 id="rx-title">Recevoir</h2>
-                    <span class="live-dot" aria-hidden="true"></span>
-                </div>
-
-                <canvas id="spectrum" class="spectrum" aria-hidden="true"></canvas>
-
-                <div id="rxProgress" class="progress" role="progressbar" aria-label="Progression de la réception" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-
-                <div class="result-head">
-                    <span class="field-label">Texte intercepté</span>
-                    <span id="integrity" class="badge" hidden></span>
-                    <button id="btnCopy" type="button" class="btn-link" hidden>Copier</button>
-                </div>
-                <div id="receivedText" class="display-box" aria-live="polite"></div>
-
-                <button id="btnListen" type="button" class="btn btn-secondary" aria-pressed="false">
-                    <span aria-hidden="true">🎤</span>
-                    <span class="btn-label">Écouter</span>
-                </button>
-
-                <p id="rxStatus" class="status" role="status" aria-live="polite" data-kind="idle">Micro inactif</p>
-            </section>
+        <div class="tabs" role="tablist" aria-label="Rôle de cet appareil">
+            <button type="button" role="tab" id="tab-emit" aria-controls="panel-emit" aria-selected="true">Émettre</button>
+            <button type="button" role="tab" id="tab-rx" aria-controls="panel-rx" aria-selected="false" tabindex="-1">
+                Recevoir <span class="on-air" aria-hidden="true"></span>
+            </button>
         </div>
 
-        <aside class="tips">
-            <p><strong>Comment ça marche ?</strong> L'appareil récepteur clique sur « Écouter », puis l'émetteur envoie son message. Le récepteur détecte automatiquement le mode utilisé.</p>
-            <p>Si l'ultrason ne passe pas (certains haut-parleurs ou micros coupent les hautes fréquences), utilisez le mode audible. Rapprochez les appareils et montez le volume.</p>
-        </aside>
+        <section class="panel" id="panel-emit" role="tabpanel" aria-labelledby="tab-emit">
+            <textarea id="message" rows="3" placeholder="Tapez votre message…" aria-label="Message à envoyer" autocomplete="off" spellcheck="true"></textarea>
 
-        <footer>
-            <p>Prototype développé par <strong>Canihel</strong></p>
+            <figure class="tape-figure">
+                <div id="emitTape" class="tape" aria-hidden="true">
+                    <p class="tape-empty">Les bits de votre message s'afficheront ici.</p>
+                </div>
+                <figcaption>Chaque caractère devient 8 bits (ou plus pour les accents et emoji) : plein pour 1, creux pour 0.</figcaption>
+            </figure>
+
+            <div class="action-row">
+                <p id="counter" class="meta">0 octet sur 120</p>
+                <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
+            </div>
+            <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+        </section>
+
+        <section class="panel" id="panel-rx" role="tabpanel" aria-labelledby="tab-rx" hidden>
+            <canvas id="spectrum" class="spectrum" aria-hidden="true"></canvas>
+
+            <div id="receivedText" class="received" aria-live="polite" data-empty="Rien reçu pour l'instant. Lancez l'écoute, puis envoyez un message depuis l'autre appareil."></div>
+
+            <figure class="tape-figure">
+                <div id="rxTape" class="tape" aria-hidden="true"></div>
+            </figure>
+
+            <div class="action-row">
+                <p id="integrity" class="meta" hidden></p>
+                <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
+                <button id="btnListen" type="button" class="btn btn-signal" aria-pressed="false">Écouter</button>
+            </div>
+            <p id="rxStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+        </section>
+
+        <footer class="colophon">
+            <p>
+                Le récepteur reconnaît seul les fréquences utilisées. Si l'ultrason ne passe pas,
+                certains haut-parleurs ou micros coupent les aigus : choisissez Audible, rapprochez
+                les appareils et montez le volume.
+            </p>
+            <p>
+                Prototype de <strong>Canihel</strong>, inspiré d'Aywen.
+                <a href="https://github.com/Canihel-z/send-info-by-sound/tree/v1">Voir la première version</a>
+            </p>
         </footer>
     </main>
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
 </body>
 </html>
