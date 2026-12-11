@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Echo-Link version 2 : le message envoyé sur plusieurs canaux sonores en même temps.">
+    <meta name="theme-color" content="#1B2FD1">
+    <title>Echo-Link, version 2</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B2FD1'/%3E%3Cpath d='M7 16h3M12 10v12M17 6v20M22 11v10M26 15v2' stroke='%23FFD447' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+    <link rel="stylesheet" href="../assets/css/echo-link.css?v=5">
+</head>
+<body>
+    <main class="app">
+        <nav class="versions" aria-label="Versions d'Echo-Link">
+            <a href="../">Version 1 : monoplexage</a>
+            <a href="./" aria-current="page">Version 2 : multiplexage</a>
+        </nav>
+
+        <header class="masthead">
+            <h1 class="wordmark">Echo-Link</h1>
+            <p class="intro">Envoyez un texte d'un appareil à l'autre, rien qu'avec le son.</p>
+        </header>
+
+        <section class="placeholder" aria-labelledby="v2-title">
+            <h2 id="v2-title">Version 2 : multiplexage</h2>
+            <p>
+                Cette version est en préparation. Elle enverra le message sur plusieurs canaux sonores en même temps,
+                chacun avec sa propre paire de fréquences, pour aller plusieurs fois plus vite que la version 1.
+            </p>
+            <p>
+                Le principe, les calculs et les points à régler sont expliqués dans le
+                <a href="../#multiplexage">carnet de bord de la version 1</a>.
+            </p>
+            <a class="btn btn-signal" href="../">Utiliser la version 1</a>
+        </section>
+
+        <footer class="colophon">
+            <p>
+                Prototype de <strong>Canihel</strong>, inspiré d'Aywen.
+                <a href="https://github.com/Canihel-z/send-info-by-sound/tree/v1">Voir le tout premier prototype</a>
+            </p>
+        </footer>
+    </main>
+</body>
+</html>
