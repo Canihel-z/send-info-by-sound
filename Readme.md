@@ -20,7 +20,9 @@ Le tout premier prototype est conservé sur la branche [`v1`](https://github.com
 index.html                 Version 1 et carnet de bord
 v2/index.html              Version 2 et son fonctionnement
 assets/css/echo-link.css   Styles communs à toutes les versions
+assets/js/frame.js         Trame (taille, contrôle), commune à toutes les versions
 assets/js/tape.js          Bande de bits, commune à toutes les versions
+assets/js/inbox.js         Messages reçus et historique, communs
 assets/js/v1-monoplex.js   Émission et réception de la version 1
 assets/js/v2-multiplex.js  Émission et réception de la version 2
 assets/js/journal.js       Schéma du carnet de bord
@@ -30,7 +32,7 @@ assets/js/journal.js       Schéma du carnet de bord
 
 1. Sur l'appareil récepteur : cliquer sur **Écouter** (autoriser le micro).
 2. Sur l'appareil émetteur : écrire le message et cliquer sur **Envoyer** (ou `Ctrl + Entrée`).
-3. Le texte s'affiche au fur et à mesure côté récepteur, avec un indicateur d'intégrité.
+3. Le texte s'affiche au fur et à mesure côté récepteur, avec un indicateur d'intégrité. Il reste affiché après la réception.
 
 Deux modes sont disponibles, et le récepteur détecte automatiquement celui qui est utilisé :
 
@@ -44,19 +46,22 @@ Deux modes sont disponibles, et le récepteur détecte automatiquement celui qui
 ## Protocole de la version 1
 
 ```
-[préambule 400 ms] [longueur : 1 octet] [message UTF-8 : 1 à 120 octets] [CRC-8 : 1 octet]
+[préambule 400 ms] [taille : 1 octet ou plus] [message UTF-8, sans limite] [CRC-16 : 2 octets]
 ```
 
 - Modulation FSK, 100 ms par bit (environ 0,8 s par caractère simple).
+- La taille s'écrit 7 bits par octet : 1 octet jusqu'à 127, 2 jusqu'à 16 383, etc. Pas de limite de longueur.
+- Le récepteur cadence la lecture sur l'horloge du son.
+- Le message reçu reste affiché ; les précédents sont gardés dans une liste.
 - La fin du préambule sert de top de synchronisation : chaque bit est lu en son milieu.
 - Le texte est encodé en UTF-8 : accents, symboles et emoji sont pris en charge.
-- Le CRC-8 indique si le message reçu est intact.
+- Le CRC-16 indique si le message reçu est intact.
 
 ## Protocole de la version 2
 
 ```
 [annonce 300 ms] puis, sur chaque canal en même temps : [morceau n de la trame]
-trame = [longueur : 1 octet] [message UTF-8 : 1 à 120 octets] [CRC-8 : 1 octet]
+trame = [taille : 1 octet ou plus] [message UTF-8, sans limite] [CRC-16 : 2 octets]
 ```
 
 | Mode | Canaux | Annonce | Canal 1 (bit 0 / bit 1) | Canal suivant |
@@ -68,5 +73,6 @@ trame = [longueur : 1 octet] [message UTF-8 : 1 à 120 octets] [CRC-8 : 1 octet]
 - 50 ms par bit sur chaque canal. Le volume est partagé entre les canaux ; l'annonce, jouée seule, est à plein volume.
 - Top de départ : l'instant où l'annonce a perdu la moitié de sa force (−6 dB).
 - Chaque bit est lu en moyennant les mesures sur ± 10 ms autour de son milieu.
-- Le premier octet du canal 1 donne la taille, donc la longueur des morceaux.
+- Le début du canal 1 donne la taille, donc la longueur des morceaux.
+- Un faux départ (bruit après une fausse annonce) est ignoré : sans écart net entre le 0 et le 1 des canaux, le récepteur n'y croit pas.
 - Le récepteur cadence la lecture sur l'horloge audio, pas sur celle du navigateur.

@@ -1,17 +1,22 @@
 /* =========================================================
-   Echo-Link — fond outremer, une famille (Bricolage Grotesque),
-   un seul élément fort : la bande de bits.
+   Echo-Link — une famille (Bricolage Grotesque), un seul
+   élément fort : la bande de bits.
    ========================================================= */
+/* Fond papier granuleux (gris chaud et semis de points), encre outremer.
+   Couleurs nommées par rôle : changer de palette ne touche que ce bloc. */
 :root {
-    color-scheme: dark;
-    --outremer: #1B2FD1;
-    --outremer-deep: #111F9E;
-    --outremer-line: #3A4CE0;
-    --papier: #F4F2FF;
-    --brume: #AEB5F5;
-    --signal: #FFD447;
-    --signal-ink: #1A1A3A;
-    --alerte: #FF8E7F;
+    color-scheme: light;
+    --paper: #E8E7DF;          /* fond */
+    --dot: #B8BCAF;            /* points du grain */
+    --well: #F4F3EE;           /* champs et encarts */
+    --line: #C7C7BC;           /* filets et bordures */
+    --ink: #15183F;            /* texte */
+    --muted: #595C6D;          /* texte secondaire */
+    --accent: #1B2FD1;         /* outremer : action, bits joués, focus */
+    --accent-hover: #2C41EE;
+    --on-accent: #FFFFFF;
+    --ok: #17692F;
+    --alerte: #B4311B;
 
     --font: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
     --measure: 44rem;
@@ -26,8 +31,15 @@ body {
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    background: var(--outremer);
-    color: var(--papier);
+    background-color: var(--paper);
+    /* Grain : bruit fin + deux semis de points décalés, comme un papier imprimé */
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .33 0 0 0 0 .28 0 0 0 1.1 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.55'/%3E%3C/svg%3E"),
+        radial-gradient(circle, var(--dot) 0.8px, transparent 1.3px),
+        radial-gradient(circle, var(--dot) 0.6px, transparent 1.1px);
+    background-size: 160px 160px, 13px 13px, 17px 17px;
+    background-position: 0 0, 0 0, 6px 9px;
+    color: var(--ink);
     font-family: var(--font);
     font-size: 17px;
     line-height: 1.5;
@@ -44,12 +56,12 @@ body {
 }
 
 :focus-visible {
-    outline: 3px solid var(--signal);
+    outline: 3px solid var(--accent);
     outline-offset: 3px;
 }
 
-a { color: var(--papier); text-underline-offset: 3px; }
-a:hover { color: var(--signal); }
+a { color: var(--ink); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
 
 .app {
     max-width: var(--measure);
@@ -84,7 +96,7 @@ a:hover { color: var(--signal); }
     grid-column: 1;
     margin: 0;
     max-width: 30ch;
-    color: var(--brume);
+    color: var(--muted);
     font-size: clamp(17px, 2.4vw, 19px);
 }
 
@@ -95,7 +107,7 @@ a:hover { color: var(--signal); }
     display: flex;
     margin: 0;
     padding: 3px;
-    border: 1px solid var(--outremer-line);
+    border: 1px solid var(--line);
     border-radius: 999px;
 }
 
@@ -115,17 +127,17 @@ a:hover { color: var(--signal); }
     border-radius: 999px;
     font-size: 15px;
     font-weight: 600;
-    color: var(--brume);
+    color: var(--muted);
     pointer-events: none;
 }
 
 .band-switch input:checked + span {
-    background: var(--papier);
-    color: var(--outremer);
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .band-switch input:focus-visible + span {
-    outline: 3px solid var(--signal);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
 }
 
@@ -134,7 +146,7 @@ a:hover { color: var(--signal); }
     display: flex;
     gap: 28px;
     margin: clamp(32px, 7vw, 56px) 0 24px;
-    border-bottom: 1px solid var(--outremer-line);
+    border-bottom: 1px solid var(--line);
 }
 
 [role="tab"] {
@@ -147,7 +159,7 @@ a:hover { color: var(--signal); }
     border: 0;
     border-bottom: 3px solid transparent;
     background: none;
-    color: var(--brume);
+    color: var(--muted);
     font: inherit;
     font-size: clamp(22px, 4.5vw, 28px);
     font-weight: 700;
@@ -156,21 +168,21 @@ a:hover { color: var(--signal); }
 }
 
 [role="tab"][aria-selected="true"] {
-    color: var(--papier);
-    border-bottom-color: var(--signal);
+    color: var(--ink);
+    border-bottom-color: var(--accent);
 }
 
-[role="tab"]:hover { color: var(--papier); }
+[role="tab"]:hover { color: var(--ink); }
 
 .on-air {
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    background: var(--outremer-line);
+    background: var(--line);
 }
 
 .listening .on-air {
-    background: var(--signal);
+    background: var(--accent);
     animation: on-air 1.2s ease-in-out infinite alternate;
 }
 
@@ -189,10 +201,10 @@ textarea {
     width: 100%;
     min-height: 3.6em;
     padding: 14px 16px;
-    border: 1px solid transparent;
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--outremer-deep);
-    color: var(--papier);
+    background: var(--well);
+    color: var(--ink);
     font: inherit;
     font-size: clamp(22px, 4.6vw, 30px);
     font-weight: 500;
@@ -200,11 +212,11 @@ textarea {
     resize: vertical;
 }
 
-textarea::placeholder { color: var(--brume); opacity: .7; }
+textarea::placeholder { color: var(--muted); opacity: .7; }
 
 textarea:focus {
     outline: none;
-    border-color: var(--signal);
+    border-color: var(--accent);
 }
 
 /* ---------- La bande ---------- */
@@ -223,7 +235,7 @@ textarea:focus {
 
 .tape-empty {
     margin: 0;
-    color: var(--brume);
+    color: var(--muted);
     font-size: 15px;
 }
 
@@ -242,19 +254,19 @@ textarea:focus {
     width: 5px;
     height: 20px;
     border-radius: 1px;
-    box-shadow: inset 0 0 0 1px var(--brume);
+    box-shadow: inset 0 0 0 1px var(--muted);
     opacity: .55;
 }
 
 .bit.one {
-    background: var(--papier);
+    background: var(--muted);
     box-shadow: none;
 }
 
 /* Bits déjà joués : la bande s'allume au passage de la tête de lecture */
 .bit.played { opacity: 1; }
-.bit.played.one { background: var(--signal); }
-.bit.played:not(.one) { box-shadow: inset 0 0 0 1px var(--signal); }
+.bit.played.one { background: var(--accent); }
+.bit.played:not(.one) { box-shadow: inset 0 0 0 1px var(--accent); }
 
 .byte-gap { width: 1px; }
 
@@ -263,13 +275,13 @@ textarea:focus {
     font-size: 15px;
     font-weight: 600;
     line-height: 1.2;
-    color: var(--papier);
+    color: var(--ink);
     white-space: pre;
 }
 
 /* Octets de service : longueur et contrôle */
 .glyph.frame .glyph-label {
-    color: var(--brume);
+    color: var(--muted);
     font-size: 13px;
     font-weight: 500;
 }
@@ -280,7 +292,7 @@ textarea:focus {
 figcaption {
     margin-top: 6px;
     max-width: 60ch;
-    color: var(--brume);
+    color: var(--muted);
     font-size: 14px;
 }
 
@@ -291,7 +303,7 @@ body:not(.listening) .spectrum { display: none; }
     display: block;
     width: 100%;
     height: 64px;
-    border-bottom: 1px solid var(--outremer-line);
+    border-bottom: 1px solid var(--line);
 }
 
 .received {
@@ -306,7 +318,7 @@ body:not(.listening) .spectrum { display: none; }
     content: attr(data-empty);
     display: block;
     max-width: 34ch;
-    color: var(--brume);
+    color: var(--muted);
     font-size: 17px;
     font-weight: 400;
     line-height: 1.5;
@@ -324,13 +336,13 @@ body:not(.listening) .spectrum { display: none; }
 .action-row .meta { margin: 0 auto 0 0; }
 
 .meta {
-    color: var(--brume);
+    color: var(--muted);
     font-size: 15px;
     font-variant-numeric: tabular-nums;
 }
 
 .meta.over { color: var(--alerte); font-weight: 600; }
-.meta.ok { color: var(--signal); font-weight: 600; }
+.meta.ok { color: var(--ok); font-weight: 600; }
 .meta.bad { color: var(--alerte); font-weight: 600; }
 
 .btn {
@@ -346,22 +358,22 @@ body:not(.listening) .spectrum { display: none; }
 }
 
 .btn-signal {
-    background: var(--signal);
-    color: var(--signal-ink);
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
-.btn-signal:not(:disabled):hover { background: #FFE07A; }
+.btn-signal:not(:disabled):hover { background: var(--accent-hover); }
 
 .btn-signal[aria-pressed="true"] {
     background: transparent;
-    color: var(--signal);
-    box-shadow: inset 0 0 0 2px var(--signal);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .btn-signal:disabled {
     background: transparent;
-    color: var(--brume);
-    box-shadow: inset 0 0 0 1px var(--outremer-line);
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--line);
     cursor: not-allowed;
 }
 
@@ -369,7 +381,7 @@ body:not(.listening) .spectrum { display: none; }
     min-height: 44px;
     padding: 8px 4px;
     background: none;
-    color: var(--papier);
+    color: var(--ink);
     text-decoration: underline;
     text-underline-offset: 4px;
     font-size: 16px;
@@ -379,13 +391,13 @@ body:not(.listening) .spectrum { display: none; }
 .status {
     min-height: 1.5em;
     margin: -6px 0 0;
-    color: var(--brume);
+    color: var(--muted);
     font-size: 15px;
     text-align: right;
 }
 
-.status[data-kind="busy"] { color: var(--papier); }
-.status[data-kind="ok"] { color: var(--signal); }
+.status[data-kind="busy"] { color: var(--ink); }
+.status[data-kind="ok"] { color: var(--ok); }
 .status[data-kind="warn"],
 .status[data-kind="error"] { color: var(--alerte); }
 
@@ -400,17 +412,17 @@ body:not(.listening) .spectrum { display: none; }
 
 .versions a {
     padding: 4px 0;
-    color: var(--brume);
+    color: var(--muted);
     font-weight: 600;
     text-decoration: none;
     border-bottom: 2px solid transparent;
 }
 
-.versions a:hover { color: var(--papier); }
+.versions a:hover { color: var(--ink); }
 
 .versions a[aria-current="page"] {
-    color: var(--papier);
-    border-bottom-color: var(--signal);
+    color: var(--ink);
+    border-bottom-color: var(--accent);
 }
 
 a.btn {
@@ -420,13 +432,13 @@ a.btn {
     text-decoration: none;
 }
 
-a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
+a.btn-signal:hover { color: var(--on-accent); background: var(--accent-hover); }
 
 /* ---------- Carnet de bord ---------- */
 .journal {
     margin-top: clamp(48px, 10vw, 88px);
     padding-top: clamp(28px, 5vw, 40px);
-    border-top: 1px solid var(--outremer-line);
+    border-top: 1px solid var(--line);
 }
 
 .journal h2,
@@ -441,7 +453,7 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
 
 .journal-lead {
     margin: 10px 0 0;
-    color: var(--brume);
+    color: var(--muted);
 }
 
 .journal section { margin-top: clamp(32px, 6vw, 48px); }
@@ -481,7 +493,7 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
     top: 0.62em;
     width: 10px;
     height: 3px;
-    background: var(--signal);
+    background: var(--accent);
 }
 
 .spec {
@@ -497,11 +509,10 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
 .spec td {
     padding: 8px 12px 8px 0;
     text-align: left;
-    border-bottom: 1px solid var(--outremer-line);
+    border-bottom: 1px solid var(--line);
 }
 
-.spec thead th { color: var(--brume); font-weight: 500; }
-.spec td { white-space: nowrap; }
+.spec thead th { color: var(--muted); font-weight: 500; }
 .spec tbody th { font-weight: 700; }
 
 /* Schéma : une piste contre plusieurs canaux */
@@ -528,7 +539,7 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
 
 .lane-name {
     padding-top: 12px;
-    color: var(--brume);
+    color: var(--muted);
     font-size: 14px;
     line-height: 1.3;
 }
@@ -558,9 +569,9 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
     gap: 14px 24px;
     margin-top: 28px;
     padding: 20px 22px;
-    border: 1px solid var(--outremer-line);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--outremer-deep);
+    background: var(--well);
 }
 
 .next-version p { margin: 0; }
@@ -573,18 +584,74 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
 .placeholder h2 { margin-bottom: 16px; }
 .placeholder .btn { margin-top: 10px; }
 
+/* ---------- Réception : statut, résultat, historique ---------- */
+.status-inline {
+    flex: 1 1 14rem;
+    margin: 0;
+    text-align: left;
+}
+
+.result-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: -8px;
+}
+
+.result-row .meta { margin: 0; }
+.result-row:not(:has(:not([hidden]))) { display: none; }
+
+.tape-more {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.history-block {
+    margin-top: 12px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+}
+
+.history-block h3 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.history {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.history li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.history-text {
+    margin: 0 0 2px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.history .meta { font-size: 13px; }
+
 /* ---------- Pied de page ---------- */
 .colophon {
     margin-top: clamp(40px, 8vw, 72px);
     padding-top: 18px;
-    border-top: 1px solid var(--outremer-line);
-    color: var(--brume);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
     font-size: 15px;
 }
 
 .colophon p { margin: 0; max-width: 62ch; }
 .colophon p + p { margin-top: 10px; }
-.colophon strong { color: var(--papier); }
+.colophon strong { color: var(--ink); }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 560px) {
@@ -601,6 +668,8 @@ a.btn-signal:hover { color: var(--signal-ink); background: #FFE07A; }
     .lane { grid-template-columns: 1fr; gap: 0; }
     .lane-name { padding-top: 6px; }
     .lane-freq { display: inline; margin-left: 8px; }
+    .spec { font-size: 14px; }
+    .spec th, .spec td { padding-right: 8px; }
     .next-version .btn { width: 100%; }
 }
 

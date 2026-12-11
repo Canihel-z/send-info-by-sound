@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Echo-Link : envoyez un texte d'un appareil à l'autre, rien qu'avec le son.">
-    <meta name="theme-color" content="#1B2FD1">
+    <meta name="theme-color" content="#E8E7DF">
     <title>Echo-Link</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B2FD1'/%3E%3Cpath d='M7 16h3M12 10v12M17 6v20M22 11v10M26 15v2' stroke='%23FFD447' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-    <link rel="stylesheet" href="assets/css/echo-link.css?v=6">
+    <link rel="stylesheet" href="assets/css/echo-link.css?v=7">
 </head>
 <body>
     <main class="app">
@@ -46,35 +46,44 @@
         <section class="panel" id="panel-emit" role="tabpanel" aria-labelledby="tab-emit">
             <textarea id="message" rows="3" placeholder="Tapez votre message…" aria-label="Message à envoyer" autocomplete="off" spellcheck="true"></textarea>
 
+            <div class="action-row">
+                <p id="counter" class="meta">Aucune limite de longueur</p>
+                <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
+            </div>
+            <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+
+
             <figure class="tape-figure">
                 <div id="emitTape" class="tape" aria-hidden="true">
                     <p class="tape-empty">Les bits de votre message s'afficheront ici.</p>
                 </div>
                 <figcaption>Chaque caractère devient 8 bits (ou plus pour les accents et emoji) : plein pour 1, creux pour 0.</figcaption>
             </figure>
-
-            <div class="action-row">
-                <p id="counter" class="meta">0 octet sur 120</p>
-                <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
-            </div>
-            <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
         </section>
 
         <section class="panel" id="panel-rx" role="tabpanel" aria-labelledby="tab-rx" hidden>
+            <div class="action-row">
+                <p id="rxStatus" class="status status-inline" role="status" aria-live="polite" data-kind="idle">Micro coupé.</p>
+                <button id="btnListen" type="button" class="btn btn-signal" aria-pressed="false">Écouter</button>
+            </div>
+
             <canvas id="spectrum" class="spectrum" aria-hidden="true"></canvas>
 
             <div id="receivedText" class="received" aria-live="polite" data-empty="Rien reçu pour l'instant. Lancez l'écoute, puis envoyez un message depuis l'autre appareil."></div>
+
+            <div class="result-row">
+                <p id="integrity" class="meta" hidden></p>
+                <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
+            </div>
 
             <figure class="tape-figure">
                 <div id="rxTape" class="tape" aria-hidden="true"></div>
             </figure>
 
-            <div class="action-row">
-                <p id="integrity" class="meta" hidden></p>
-                <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
-                <button id="btnListen" type="button" class="btn btn-signal" aria-pressed="false">Écouter</button>
-            </div>
-            <p id="rxStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+            <section id="historyBlock" class="history-block" aria-labelledby="history-title" hidden>
+                <h3 id="history-title">Messages précédents</h3>
+                <ul id="history" class="history"></ul>
+            </section>
         </section>
 
         <article class="journal" aria-labelledby="journal-title">
@@ -87,7 +96,7 @@
                     Le texte est converti en bits, puis joué bit après bit sur une seule paire de fréquences :
                     une pour le 0, une pour le 1. Chaque bit dure 100 ms. Un son d'annonce de 400 ms réveille
                     le récepteur, et la fin de cette annonce lui sert de top de départ pour lire chaque bit en son milieu.
-                    Le message est précédé de sa taille et suivi d'un octet de contrôle qui vérifie qu'il est arrivé intact.
+                    Le message est précédé de sa taille, sans limite de longueur, et suivi de deux octets de contrôle qui vérifient qu'il est arrivé intact.
                 </p>
                 <table class="spec">
                     <caption class="sr-only">Fréquences de la version 1</caption>
@@ -95,8 +104,8 @@
                         <tr><th scope="col">Mode</th><th scope="col">Annonce</th><th scope="col">Bit 0</th><th scope="col">Bit 1</th></tr>
                     </thead>
                     <tbody>
-                        <tr><th scope="row">Ultrason</th><td>17 000 Hz</td><td>17 800 Hz</td><td>18 600 Hz</td></tr>
-                        <tr><th scope="row">Audible</th><td>2 400 Hz</td><td>3 200 Hz</td><td>4 000 Hz</td></tr>
+                        <tr><th scope="row">Ultrason</th><td>17&nbsp;000&nbsp;Hz</td><td>17&nbsp;800&nbsp;Hz</td><td>18&nbsp;600&nbsp;Hz</td></tr>
+                        <tr><th scope="row">Audible</th><td>2&nbsp;400&nbsp;Hz</td><td>3&nbsp;200&nbsp;Hz</td><td>4&nbsp;000&nbsp;Hz</td></tr>
                     </tbody>
                 </table>
             </section>
@@ -156,8 +165,10 @@
             </p>
         </footer>
     </main>
-    <script src="assets/js/tape.js?v=6"></script>
-    <script src="assets/js/v1-monoplex.js?v=6"></script>
-    <script src="assets/js/journal.js?v=6"></script>
+    <script src="assets/js/frame.js?v=7"></script>
+    <script src="assets/js/tape.js?v=7"></script>
+    <script src="assets/js/inbox.js?v=7"></script>
+    <script src="assets/js/v1-monoplex.js?v=7"></script>
+    <script src="assets/js/journal.js?v=7"></script>
 </body>
 </html>
