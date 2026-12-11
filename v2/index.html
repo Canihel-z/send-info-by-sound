@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Echo-Link version 2 : le message envoyé sur plusieurs canaux sonores en même temps.">
-    <meta name="theme-color" content="#1B2FD1">
+    <meta name="theme-color" content="#E8E7DF">
     <title>Echo-Link, version 2</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B2FD1'/%3E%3Cpath d='M7 16h3M12 10v12M17 6v20M22 11v10M26 15v2' stroke='%23FFD447' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-    <link rel="stylesheet" href="../assets/css/echo-link.css?v=6">
+    <link rel="stylesheet" href="../assets/css/echo-link.css?v=7">
 </head>
 <body>
     <main class="app">
@@ -46,33 +46,42 @@
         <section class="panel" id="panel-emit" role="tabpanel" aria-labelledby="tab-emit">
             <textarea id="message" rows="3" placeholder="Tapez votre message…" aria-label="Message à envoyer" autocomplete="off" spellcheck="true"></textarea>
 
+            <div class="action-row">
+                <p id="counter" class="meta">Aucune limite de longueur</p>
+                <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
+            </div>
+            <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+
+
             <figure class="tape-figure">
                 <div id="emitLanes" class="lanes" aria-hidden="true"></div>
                 <figcaption id="emitCaption"></figcaption>
             </figure>
-
-            <div class="action-row">
-                <p id="counter" class="meta">0 octet sur 120</p>
-                <button id="btnEmit" type="button" class="btn btn-signal" disabled>Envoyer le message</button>
-            </div>
-            <p id="emitStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
         </section>
 
         <section class="panel" id="panel-rx" role="tabpanel" aria-labelledby="tab-rx" hidden>
+            <div class="action-row">
+                <p id="rxStatus" class="status status-inline" role="status" aria-live="polite" data-kind="idle">Micro coupé.</p>
+                <button id="btnListen" type="button" class="btn btn-signal" aria-pressed="false">Écouter</button>
+            </div>
+
             <canvas id="spectrum" class="spectrum" aria-hidden="true"></canvas>
 
             <div id="receivedText" class="received" aria-live="polite" data-empty="Rien reçu pour l'instant. Lancez l'écoute, puis envoyez un message depuis l'autre appareil, avec la version 2."></div>
+
+            <div class="result-row">
+                <p id="integrity" class="meta" hidden></p>
+                <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
+            </div>
 
             <figure class="tape-figure">
                 <div id="rxLanes" class="lanes" aria-hidden="true"></div>
             </figure>
 
-            <div class="action-row">
-                <p id="integrity" class="meta" hidden></p>
-                <button id="btnCopy" type="button" class="btn btn-quiet" hidden>Copier le texte</button>
-                <button id="btnListen" type="button" class="btn btn-signal" aria-pressed="false">Écouter</button>
-            </div>
-            <p id="rxStatus" class="status" role="status" aria-live="polite" data-kind="idle"></p>
+            <section id="historyBlock" class="history-block" aria-labelledby="history-title" hidden>
+                <h3 id="history-title">Messages précédents</h3>
+                <ul id="history" class="history"></ul>
+            </section>
         </section>
 
         <article class="journal" aria-labelledby="v2-title">
@@ -82,15 +91,15 @@
             <section aria-labelledby="v2-principe">
                 <h3 id="v2-principe">Plusieurs canaux en parallèle</h3>
                 <p>
-                    Le message est précédé de sa taille et suivi d'un octet de contrôle, comme en version 1.
+                    Le message est précédé de sa taille et suivi de deux octets de contrôle, comme en version 1.
                     Cette trame est ensuite coupée en morceaux à la suite, un par canal. Chaque canal a sa propre
                     paire de fréquences et joue son morceau bit après bit, en même temps que les autres.
                 </p>
                 <p>
                     Un son d'annonce réveille le récepteur ; sa fin donne le top de départ commun. À chaque top,
-                    le récepteur lit un bit sur chaque canal. Le premier octet du canal 1 lui donne la taille du
+                    le récepteur lit un bit sur chaque canal. Le début du canal 1 lui donne la taille du
                     message, donc la longueur des morceaux. Il rassemble ensuite les morceaux dans l'ordre et
-                    vérifie l'octet de contrôle.
+                    vérifie le contrôle.
                 </p>
                 <table class="spec">
                     <caption class="sr-only">Réglages de la version 2</caption>
@@ -98,8 +107,8 @@
                         <tr><th scope="col">Mode</th><th scope="col">Canaux</th><th scope="col">Annonce</th><th scope="col">Plage des canaux</th></tr>
                     </thead>
                     <tbody>
-                        <tr><th scope="row">Ultrason</th><td>4</td><td>16 600 Hz</td><td>17 200 à 18 600 Hz</td></tr>
-                        <tr><th scope="row">Audible</th><td>8</td><td>2 000 Hz</td><td>2 600 à 5 600 Hz</td></tr>
+                        <tr><th scope="row">Ultrason</th><td>4</td><td>16&nbsp;600&nbsp;Hz</td><td>17 200 à 18&nbsp;600&nbsp;Hz</td></tr>
+                        <tr><th scope="row">Audible</th><td>8</td><td>2&nbsp;000&nbsp;Hz</td><td>2 600 à 5&nbsp;600&nbsp;Hz</td></tr>
                     </tbody>
                 </table>
             </section>
@@ -127,7 +136,9 @@
             </p>
         </footer>
     </main>
-    <script src="../assets/js/tape.js?v=6"></script>
-    <script src="../assets/js/v2-multiplex.js?v=6"></script>
+    <script src="../assets/js/frame.js?v=7"></script>
+    <script src="../assets/js/tape.js?v=7"></script>
+    <script src="../assets/js/inbox.js?v=7"></script>
+    <script src="../assets/js/v2-multiplex.js?v=7"></script>
 </body>
 </html>

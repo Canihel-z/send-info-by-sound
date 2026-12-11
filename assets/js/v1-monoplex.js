@@ -4,7 +4,7 @@
  * Echo-Link — transmission de texte par le son (modulation FSK)
  *
  * Trame envoyée :
- *   [préambule 400 ms] [longueur : 1 octet] [message UTF-8] [CRC-8 : 1 octet]
+ *   [préambule 400 ms] [taille : 1 octet ou plus] [message UTF-8] [CRC-16 : 2 octets]
  *
  * - Le préambule est une fréquence dédiée qui réveille le récepteur.
  * - La fin du préambule (passage vers une fréquence de données) sert de
@@ -12,7 +12,7 @@
  *   en son milieu, sans dériver (horloge recalée sur ce top).
  * - L'octet de longueur indique exactement combien d'octets lire : plus
  *   besoin de deviner la fin du message à partir du silence.
- * - Le CRC-8 permet de savoir si le message reçu est intact.
+ * - Le CRC-16 permet de savoir si le message reçu est intact.
  * ========================================================================= */
 
 // --- CONFIGURATION -------------------------------------------------------
@@ -25,7 +25,6 @@ const PROFILES = {
 
 const BIT_MS = 100;            // Durée d'un bit
 const PREAMBLE_MS = 400;       // Durée du préambule
-const MAX_BYTES = 120;         // Taille max du message (octets UTF-8)
 const VOLUME = 0.5;
 const FFT_SIZE = 1024;         // ~21 ms de fenêtre à 48 kHz : tient dans un bit
 const MIN_SNR_DB = 12;         // Marge au-dessus du bruit pour valider un signal
@@ -78,26 +77,7 @@ function selectedProfile() {
 }
 
 // --- CODAGE --------------------------------------------------------------
-function crc8(bytes) {
-    // CRC-8 polynôme 0x07 (ATM)
-    let crc = 0;
-    for (const b of bytes) {
-        crc ^= b;
-        for (let i = 0; i < 8; i++) {
-            crc = (crc & 0x80) ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
-        }
-    }
-    return crc;
-}
-
-function buildFrame(text) {
-    const payload = encoder.encode(text);
-    const frame = new Uint8Array(payload.length + 2);
-    frame[0] = payload.length;
-    frame.set(payload, 1);
-    frame[frame.length - 1] = crc8(frame.subarray(0, frame.length - 1));
-    return frame;
-}
+// La trame (taille, message, contrôle) est construite par frame.js.
 
 function bytesToBits(bytes) {
     const bits = [];
@@ -108,7 +88,7 @@ function bytesToBits(bytes) {
 }
 
 function transmissionSeconds(byteCount) {
-    return (PREAMBLE_MS + (byteCount + 2) * 8 * BIT_MS) / 1000;
+    return (PREAMBLE_MS + frameLength(byteCount) * 8 * BIT_MS) / 1000;
 }
 
 // --- ÉMISSION ------------------------------------------------------------
@@ -122,7 +102,7 @@ async function transmit(text) {
         setStatus(els.emitStatus, 'Cet appareil ne gère pas l\'ultrason : envoi en mode audible.', 'warn');
     }
 
-    const frame = buildFrame(text);
+    const { frame, head } = buildFrame(text);
     const bits = bytesToBits(frame);
     const bitSec = BIT_MS / 1000;
     const preSec = PREAMBLE_MS / 1000;
@@ -149,7 +129,7 @@ async function transmit(text) {
 
     isTransmitting = true;
     updateEmitButton();
-    renderFrameTape(els.emitTape, frame, text);
+    renderFrameTape(els.emitTape, frame, text, head);
     setStatus(els.emitStatus, `Émission en cours (${profile.label.toLowerCase()})…`, 'busy');
 
     let raf;
@@ -204,17 +184,25 @@ function noiseDb(profile) {
     return vals.length ? vals[vals.length >> 1] : -120;
 }
 
+const audioNowMs = () => audioCtx.currentTime * 1000;
+
 function resetDecoder(cooldownMs = 0) {
     rx.state = 'idle';
     rx.profile = null;
     rx.candidate = null;
     rx.bits = [];
     rx.bytes = [];
-    rx.expected = 0;
-    rx.ignoreUntil = performance.now() + cooldownMs;
+    rx.header = null;
+    rx.committed = false;
+    rx.pending = [];
+    rx.ignoreUntil = (audioCtx ? audioNowMs() : 0) + cooldownMs;
 }
 
-function processSpectrum(now) {
+// Le récepteur cadence sa lecture sur l'horloge du son et non sur celle du
+// navigateur : les deux peuvent dériver, ce qui faisait décrocher la lecture
+// au bout d'une dizaine de secondes.
+function processSpectrum() {
+    const now = audioNowMs();
     rx.analyser.getFloatFrequencyData(rx.spectrum);
     if (now < rx.ignoreUntil) return;
 
@@ -255,15 +243,15 @@ function processSpectrum(now) {
                 // Fin du préambule = top de synchro. La latence de la FFT
                 // (fenêtre / 2) se compense : lire à edge + (k + ½)·bit
                 // revient à centrer la fenêtre sur le milieu de chaque bit.
+                // L'écran n'est pas encore touché : le message affiché reste
+                // tant que la taille du nouveau n'a pas été lue.
                 rx.state = 'data';
                 rx.nextSample = now + BIT_MS / 2;
                 rx.bits = [];
                 rx.bytes = [];
-                rx.expected = 0;
-                els.received.textContent = '';
-                els.integrity.hidden = true;
-                els.btnCopy.hidden = true;
-                rxTapeReset();
+                rx.header = null;
+                rx.committed = false;
+                rx.pending = [];
                 setStatus(els.rxStatus, 'Réception des données…', 'busy');
             } else if (now - rx.preambleSince > PREAMBLE_MS + 800 || start - noiseDb(p) < 3) {
                 resetDecoder();
@@ -283,57 +271,85 @@ function processSpectrum(now) {
                 finishReception('lost');
                 break;
             }
-            rx.bits.push(v1 > v0 ? 1 : 0);
-            rxTapeBit(v1 > v0 ? 1 : 0);
+            const bit = v1 > v0 ? 1 : 0;
+            if (rx.committed) rxTapeBit(bit);
+            else rx.pending.push(bit);
+            rx.bits.push(bit);
             if (rx.bits.length < 8) break;
 
-            const byte = rx.bits.reduce((acc, b) => (acc << 1) | b, 0);
+            rx.bytes.push(rx.bits.reduce((acc, b) => (acc << 1) | b, 0));
             rx.bits = [];
 
-            if (rx.expected === 0) {
-                if (byte < 1 || byte > MAX_BYTES) {
+            if (!rx.header) {
+                const header = readLength(rx.bytes);
+                if (header === null) break; // la taille continue sur l'octet suivant
+                if (header.error) {
                     finishReception('badlength');
                     break;
                 }
-                rx.expected = byte;
+                rx.header = header;
+                commitReception();
                 break;
             }
 
-            rx.bytes.push(byte);
-            if (rx.bytes.length <= rx.expected) {
-                // Affichage progressif du texte en cours de réception.
-                els.received.textContent = decoder.decode(new Uint8Array(rx.bytes.slice(0, rx.expected)));
+            const { head, len } = rx.header;
+            const got = rx.bytes.length - head;
+            // Affichage progressif (moins souvent pour les très longs messages).
+            if (got <= len && (len < 2000 || got % 16 === 0 || got === len)) {
+                els.received.textContent = decoder.decode(new Uint8Array(rx.bytes.slice(head, head + got)));
             }
-
-            if (rx.bytes.length === rx.expected + 1) finishReception('done');
+            if (rx.bytes.length === head + len + 2) finishReception('done');
             break;
         }
     }
 }
 
+// La taille est lue : c'est bien un nouveau message. L'ancien passe dans
+// l'historique et l'écran se prépare pour le nouveau.
+function commitReception() {
+    inbox.archive();
+    els.received.textContent = '';
+    els.integrity.hidden = true;
+    els.btnCopy.hidden = true;
+    rxTapeReset();
+    rx.pending.forEach(rxTapeBit);
+    rx.pending = [];
+    rx.committed = true;
+    const { len } = rx.header;
+    setStatus(els.rxStatus, `Réception d'un message de ${len} ${len > 1 ? 'octets' : 'octet'}, environ ${formatDuration(transmissionSeconds(len))}…`, 'busy');
+}
+
 function finishReception(reason) {
     const p = rx.profile;
     if (reason === 'done') {
-        const payload = rx.bytes.slice(0, rx.expected);
-        const ok = crc8([rx.expected, ...payload]) === rx.bytes[rx.expected];
-        const text = decoder.decode(new Uint8Array(payload));
+        const { head, len } = rx.header;
+        const ok = checkFrame(rx.bytes, head, len);
+        const text = decoder.decode(new Uint8Array(rx.bytes.slice(head, head + len)));
         els.received.textContent = text;
+        inbox.set(text, ok);
         setIntegrity(ok ? 'Message intact' : 'Message altéré', ok);
         els.btnCopy.hidden = false;
         if (ok) {
-            const frame = new Uint8Array([rx.expected, ...payload, rx.bytes[rx.expected]]);
-            renderFrameTape(els.rxTape, frame, text);
-            markPlayed(els.rxTape, frame.length * 8);
+            renderFrameTape(els.rxTape, new Uint8Array(rx.bytes), text, head);
+            markPlayed(els.rxTape, rx.bytes.length * 8);
         } else {
             els.rxTape.classList.add('corrupt');
         }
         setStatus(els.rxStatus, ok
             ? `Message reçu en ${p.label.toLowerCase()}. En attente du suivant.`
             : 'Message reçu avec des erreurs. Rapprochez les appareils et renvoyez-le.', ok ? 'ok' : 'warn');
-    } else if (reason === 'lost') {
-        if (els.received.textContent) setIntegrity('Message incomplet', false);
+    } else if (reason === 'lost' && rx.committed) {
+        // On garde ce qui a été reçu, même incomplet.
+        const text = els.received.textContent;
+        inbox.set(text, false);
+        if (text) {
+            setIntegrity('Message incomplet', false);
+            els.btnCopy.hidden = false;
+        }
         els.rxTape.classList.add('corrupt');
-        setStatus(els.rxStatus, 'Le signal s\'est coupé avant la fin. Renvoyez le message.', 'warn');
+        setStatus(els.rxStatus, 'Le signal s\'est coupé avant la fin. Le début du message est conservé.', 'warn');
+    } else if (reason === 'lost') {
+        setStatus(els.rxStatus, 'Signal perdu, en attente…', 'warn');
     } else {
         setStatus(els.rxStatus, 'Trame invalide ignorée, en attente…', 'warn');
     }
@@ -365,7 +381,7 @@ async function startListening() {
         updateListenButton();
         setStatus(els.rxStatus, 'En écoute. Envoyez un message depuis l\'autre appareil.', 'busy');
 
-        rx.timer = setInterval(() => processSpectrum(performance.now()), POLL_MS);
+        rx.timer = setInterval(processSpectrum, POLL_MS);
         drawSpectrum();
     } catch (err) {
         console.error(err);
@@ -409,8 +425,8 @@ function drawSpectrum() {
     if (!w || !h) return; // onglet masqué
     const g = els.spectrum.getContext('2d');
     const css = getComputedStyle(document.documentElement);
-    const line = css.getPropertyValue('--papier').trim();
-    const mark = css.getPropertyValue('--signal').trim();
+    const line = css.getPropertyValue('--ink').trim();
+    const mark = css.getPropertyValue('--accent').trim();
 
     const binHz = audioCtx.sampleRate / rx.analyser.fftSize;
     const fMin = 1500;
@@ -450,7 +466,19 @@ function renderEmitTape() {
         els.emitTape._bits = [];
         return;
     }
-    renderFrameTape(els.emitTape, buildFrame(text), text);
+    const { frame, head } = buildFrame(text);
+    renderFrameTape(els.emitTape, frame, text, head);
+}
+
+// Redessine la bande au plus une fois par image, même si l'on tape vite.
+let emitTapeQueued = false;
+function queueEmitTape() {
+    if (emitTapeQueued) return;
+    emitTapeQueued = true;
+    requestAnimationFrame(() => {
+        emitTapeQueued = false;
+        renderEmitTape();
+    });
 }
 
 function rxTapeReset() {
@@ -463,6 +491,11 @@ function rxTapeReset() {
 
 // Ajoute un bit reçu en direct, un groupe par octet.
 function rxTapeBit(bit) {
+    if (rx.tapeCount >= TAPE_MAX_BYTES * 8) {
+        if (rx.tapeCount === TAPE_MAX_BYTES * 8) els.rxTape.append(tapeMoreNote());
+        rx.tapeCount++;
+        return;
+    }
     if (rx.tapeCount % 8 === 0) {
         const first = rx.tapeCount === 0;
         const { glyph } = makeGlyph([], first ? 'taille' : '', first);
@@ -489,19 +522,16 @@ function setIntegrity(text, ok) {
 
 function updateCounter() {
     const bytes = encoder.encode(els.message.value).length;
-    const over = bytes > MAX_BYTES;
-    let text = `${bytes} ${bytes > 1 ? 'octets' : 'octet'} sur ${MAX_BYTES}`;
-    if (over) text += ', message trop long';
-    else if (bytes) text += `, environ ${Math.ceil(transmissionSeconds(bytes))} s d'émission`;
-    els.counter.textContent = text;
-    els.counter.classList.toggle('over', over);
+    els.counter.textContent = bytes
+        ? `${bytes.toLocaleString('fr-FR')} ${bytes > 1 ? 'octets' : 'octet'}, environ ${formatDuration(transmissionSeconds(bytes))} d'émission`
+        : 'Aucune limite de longueur';
     updateEmitButton();
-    renderEmitTape();
+    queueEmitTape();
 }
 
 function updateEmitButton() {
     const bytes = encoder.encode(els.message.value).length;
-    els.btnEmit.disabled = isTransmitting || bytes === 0 || bytes > MAX_BYTES;
+    els.btnEmit.disabled = isTransmitting || bytes === 0;
     els.btnEmit.textContent = isTransmitting ? 'Émission…' : 'Envoyer le message';
 }
 
@@ -533,7 +563,6 @@ els.tabs.forEach((tab, i) => {
 async function onEmit() {
     const text = els.message.value;
     if (!text || isTransmitting) return;
-    if (encoder.encode(text).length > MAX_BYTES) return;
     try {
         await transmit(text);
     } catch (err) {

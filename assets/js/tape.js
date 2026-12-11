@@ -39,24 +39,45 @@ function visibleChar(ch) {
     return ch;
 }
 
+// Au-delà, la bande n'affiche plus tout : des dizaines de milliers de bits
+// ralentiraient la page sans rien apprendre de plus.
+const TAPE_MAX_BYTES = 300;
+
+function tapeMoreNote(text = 'La suite du message n\'est pas dessinée.') {
+    const note = document.createElement('p');
+    note.className = 'tape-more';
+    note.textContent = text;
+    return note;
+}
+
 // Dessine la trame complète : taille, un groupe par caractère, contrôle.
-function renderFrameTape(tapeEl, frame, text) {
+// head = nombre d'octets de la taille ; le contrôle occupe les 2 derniers.
+function renderFrameTape(tapeEl, frame, text, head = 1) {
     tapeEl.textContent = '';
     tapeEl.classList.remove('corrupt');
     const all = [];
+    let drawn = 0;
     const add = (bytes, label, isFrame) => {
         const { glyph, bitEls } = makeGlyph(bytes, label, isFrame);
         tapeEl.append(glyph);
         all.push(...bitEls);
+        drawn += bytes.length;
     };
-    add([frame[0]], 'taille', true);
-    let offset = 1;
+    add(Array.from(frame.subarray(0, head)), 'taille', true);
+    let offset = head;
+    let cut = false;
     for (const ch of text) {
         const n = tapeEncoder.encode(ch).length;
+        if (drawn + n > TAPE_MAX_BYTES) { cut = true; break; }
         add(Array.from(frame.subarray(offset, offset + n)), visibleChar(ch), false);
         offset += n;
     }
-    add([frame[frame.length - 1]], 'contrôle', true);
+    if (cut) {
+        const rest = frame.length - 2 - offset;
+        tapeEl.append(tapeMoreNote(`Et ${rest.toLocaleString('fr-FR')} octets de plus, qui ne sont pas dessinés.`));
+    } else {
+        add(Array.from(frame.subarray(frame.length - 2)), 'contrôle', true);
+    }
     tapeEl._bits = all;
     tapeEl._played = 0;
 }
